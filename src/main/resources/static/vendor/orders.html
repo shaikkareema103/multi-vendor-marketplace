@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vendor Orders</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <style>
+        .nav-sidebar {
+            background: #1e293b; width: 220px;
+            min-height: 100vh; padding: 1.5rem 1rem;
+            position: fixed; top: 0; left: 0;
+        }
+        .nav-sidebar .brand {
+            color: white; font-size: 1.2rem; font-weight: 700;
+            margin-bottom: 2rem; display: block; text-decoration: none;
+        }
+        .nav-sidebar a {
+            display: block; color: #94a3b8; text-decoration: none;
+            padding: 0.7rem 0.8rem; border-radius: 8px;
+            margin-bottom: 0.3rem; font-weight: 500;
+        }
+        .nav-sidebar a:hover, .nav-sidebar a.active {
+            background: #2563eb; color: white;
+        }
+        .main-content { margin-left: 220px; padding: 2rem; }
+        .page-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem; }
+        .badge-PENDING { background: #fef9c3; color: #d97706; }
+        .badge-CONFIRMED { background: #dbeafe; color: #2563eb; }
+        .badge-SHIPPED { background: #dcfce7; color: #16a34a; }
+        .badge-DELIVERED { background: #dcfce7; color: #15803d; }
+        .badge { padding: 0.3rem 0.8rem; border-radius: 20px;
+            font-size: 0.8rem; font-weight: 600; }
+        select.status-select {
+            padding: 0.3rem 0.5rem; border: 1px solid #e2e8f0;
+            border-radius: 6px; font-size: 0.85rem; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="nav-sidebar">
+    <a href="/index.html" class="brand">🛍️ Marketplace</a>
+    <a href="dashboard.html">📊 Dashboard</a>
+    <a href="products.html">📦 My Products</a>
+    <a href="orders.html" class="active">🛒 Orders</a>
+    <a href="/index.html">🏠 Home</a>
+    <a href="#" onclick="doLogout()"
+       style="margin-top:2rem;color:#ef4444">🚪 Logout</a>
+</div>
+
+<div class="main-content">
+    <div class="page-title">🛒 Vendor Orders</div>
+    <div id="orders-container">Loading...</div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    function getToken() { return localStorage.getItem('token'); }
+    function getUser() {
+        const u = localStorage.getItem('user');
+        return u ? JSON.parse(u) : null;
+    }
+    function doLogout() {
+        localStorage.clear(); window.location.href = '/login.html';
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : {};
+        if (!response.ok) throw new Error(data.message || 'Error');
+        return data;
+    }
+
+    async function loadOrders() {
+        try {
+            const orders = await apiFetch('/vendor/dashboard/recent-orders');
+            const container = document.getElementById('orders-container');
+            if (orders.length === 0) {
+                container.innerHTML =
+                    '<p style="color:#64748b;padding:2rem">No orders yet</p>';
+                return;
+            }
+            container.innerHTML = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Buyer</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${orders.map(o => `
+                                <tr>
+                                    <td>#${o.id}</td>
+                                    <td>${o.buyerName}</td>
+                                    <td>₹${o.totalAmount}</td>
+                                    <td><span class="badge badge-${o.status}">
+                                        ${o.status}</span></td>
+                                    <td>${o.createdAt ?
+                new Date(o.createdAt)
+                    .toLocaleDateString() : '-'}</td>
+                                    <td>
+                                        <select class="status-select"
+                                            onchange="updateStatus(${o.id}, this.value)">
+                                            <option value="">Update</option>
+                                            <option value="CONFIRMED">Confirm</option>
+                                            <option value="PROCESSING">Processing</option>
+                                            <option value="SHIPPED">Shipped</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>`;
+        } catch (e) {
+            document.getElementById('orders-container').innerHTML =
+                `<p style="color:#dc2626">Error: ${e.message}</p>`;
+        }
+    }
+
+    async function updateStatus(orderId, status) {
+        if (!status) return;
+        try {
+            await apiFetch(
+                `/vendor/orders/${orderId}/status?status=${status}`,
+                { method: 'PUT' });
+            alert('Status updated!');
+            loadOrders();
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+
+    const user = getUser();
+    if (!user || user.role !== 'VENDOR') {
+        window.location.href = '/login.html';
+    } else {
+        loadOrders();
+    }
+</script>
+</body>
+</html>

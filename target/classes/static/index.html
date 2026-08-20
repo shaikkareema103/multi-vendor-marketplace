@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marketplace — Home</title>
+    <link rel="stylesheet" href="css/main.css">
+    <style>
+        .hero {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            padding: 4rem 2rem;
+            text-align: center;
+        }
+        .hero h1 { font-size: 2.5rem; margin-bottom: 1rem; }
+        .hero p { font-size: 1.1rem; opacity: 0.9; margin-bottom: 2rem; }
+        .search-bar {
+            display: flex;
+            max-width: 500px;
+            margin: 0 auto;
+            gap: 0.5rem;
+        }
+        .search-bar input {
+            flex: 1;
+            padding: 0.8rem 1rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        .search-bar button {
+            padding: 0.8rem 1.5rem;
+            background: white;
+            color: #2563eb;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: #1e293b;
+        }
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 1rem;
+            margin-bottom: 3rem;
+        }
+        .category-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.2rem;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: transform 0.2s;
+            text-decoration: none;
+            color: #1e293b;
+        }
+        .category-card:hover { transform: translateY(-3px); }
+        .category-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+        }
+        .product-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+            transition: transform 0.2s;
+            cursor: pointer;
+        }
+        .product-card:hover { transform: translateY(-4px); }
+        .product-img {
+            width: 100%;
+            height: 180px;
+            background: #f0f4ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+        }
+        .product-body { padding: 1rem; }
+        .product-name {
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .product-price {
+            color: #2563eb;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+        .product-shop {
+            color: #64748b;
+            font-size: 0.82rem;
+            margin-top: 0.2rem;
+        }
+        .product-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.8rem;
+        }
+        .btn-cart {
+            flex: 1;
+            padding: 0.5rem;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .btn-cart:hover { background: #1d4ed8; }
+        @media (max-width: 768px) {
+            .product-grid { grid-template-columns: repeat(2, 1fr); }
+            .category-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+<!-- NAVBAR -->
+<nav class="navbar">
+    <a href="index.html" class="navbar-brand">🛍️ Marketplace</a>
+    <ul class="navbar-nav">
+        <li><a href="products.html">Products</a></li>
+        <li><a href="cart.html">🛒 Cart <span id="cart-count"></span></a></li>
+        <li id="nav-orders" style="display:none">
+            <a href="orders.html">My Orders</a>
+        </li>
+        <li id="nav-vendor" style="display:none">
+            <a href="vendor/dashboard.html">Vendor Panel</a>
+        </li>
+        <li id="nav-admin" style="display:none">
+            <a href="admin/dashboard.html">Admin Panel</a>
+        </li>
+        <li id="nav-login"><a href="login.html" class="btn btn-primary">Login</a></li>
+        <li id="nav-logout" style="display:none">
+            <a href="#" onclick="logout()" class="btn btn-secondary">Logout</a>
+        </li>
+    </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+    <h1>Find Everything You Need</h1>
+    <p>Shop from thousands of products across multiple vendors</p>
+    <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Search products...">
+        <button onclick="searchProducts()">Search</button>
+    </div>
+</div>
+
+<div class="container">
+    <!-- CATEGORIES -->
+    <h2 class="section-title">Shop by Category</h2>
+    <div class="category-grid" id="category-grid">
+        <div class="loading">Loading categories...</div>
+    </div>
+
+    <!-- PRODUCTS -->
+    <h2 class="section-title">Featured Products</h2>
+    <div class="product-grid" id="product-grid">
+        <div class="loading">Loading products...</div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script>
+    const categoryIcons = ['📱','💻','👕','🏠','📚','🎮','🍕','⚽','💄','🔧'];
+
+    // Setup navbar based on login status
+    function setupNavbar() {
+        const user = getUser();
+        if (user) {
+            document.getElementById('nav-login').style.display = 'none';
+            document.getElementById('nav-logout').style.display = 'block';
+            if (user.role === 'BUYER') {
+                document.getElementById('nav-orders').style.display = 'block';
+            }
+            if (user.role === 'VENDOR') {
+                document.getElementById('nav-vendor').style.display = 'block';
+            }
+            if (user.role === 'ADMIN') {
+                document.getElementById('nav-admin').style.display = 'block';
+            }
+        }
+    }
+
+    // Load categories
+    async function loadCategories() {
+        try {
+            const categories = await apiFetch('/categories');
+            const grid = document.getElementById('category-grid');
+            if (categories.length === 0) {
+                grid.innerHTML = '<p style="color:#64748b">No categories yet</p>';
+                return;
+            }
+            grid.innerHTML = categories.map((cat, i) => `
+                    <a href="products.html?category=${cat.id}"
+                       class="category-card">
+                        <div class="category-icon">
+                            ${categoryIcons[i % categoryIcons.length]}
+                        </div>
+                        <div>${cat.name}</div>
+                    </a>
+                `).join('');
+        } catch (e) {
+            document.getElementById('category-grid').innerHTML =
+                '<p style="color:#dc2626">Failed to load categories</p>';
+        }
+    }
+
+    // Load products
+    async function loadProducts() {
+        try {
+            const data = await apiFetch('/products?page=0&size=8');
+            const grid = document.getElementById('product-grid');
+            if (data.content.length === 0) {
+                grid.innerHTML = '<p style="color:#64748b">No products yet</p>';
+                return;
+            }
+            grid.innerHTML = data.content.map(p => `
+                    <div class="product-card">
+                        <div class="product-img">
+    ${p.imageUrl
+                ? `<img src="${p.imageUrl}" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='🛍️'">`
+                : '🛍️'}
+
+</div>
+                        <div class="product-body">
+                            <div class="product-name">${p.name}</div>
+                            <div class="product-price">₹${p.price}</div>
+                            <div class="product-shop">by ${p.shopName}</div>
+                            <div class="product-actions">
+                                <button class="btn-cart"
+                                    onclick="addToCart(${p.id})">
+                                    Add to Cart
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+        } catch (e) {
+            document.getElementById('product-grid').innerHTML =
+                '<p style="color:#dc2626">Failed to load products</p>';
+        }
+    }
+
+    async function addToCart(productId) {
+        if (!isLoggedIn()) {
+            window.location.href = 'login.html';
+            return;
+        }
+        const user = getUser();
+        if (user.role !== 'BUYER') {
+            alert('Only buyers can add to cart');
+            return;
+        }
+        try {
+            await apiFetch('/cart/items', {
+                method: 'POST',
+                body: JSON.stringify({ productId, quantity: 1 })
+            });
+            alert('Added to cart!');
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+
+    function searchProducts() {
+        const q = document.getElementById('search-input').value.trim();
+        if (q) {
+            window.location.href = `products.html?q=${encodeURIComponent(q)}`;
+        }
+    }
+
+    document.getElementById('search-input')
+        .addEventListener('keypress', e => {
+            if (e.key === 'Enter') searchProducts();
+        });
+
+    // Initialize
+    setupNavbar();
+    loadCategories();
+    loadProducts();
+</script>
+</body>
+</html>

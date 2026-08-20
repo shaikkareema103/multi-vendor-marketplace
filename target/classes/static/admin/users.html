@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Manage Users — Admin</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <style>
+        .nav-sidebar {
+            background: #1e293b; width: 220px;
+            min-height: 100vh; padding: 1.5rem 1rem;
+            position: fixed; top: 0; left: 0;
+        }
+        .nav-sidebar .brand {
+            color: white; font-size: 1.2rem; font-weight: 700;
+            margin-bottom: 2rem; display: block; text-decoration: none;
+        }
+        .nav-sidebar a {
+            display: block; color: #94a3b8; text-decoration: none;
+            padding: 0.7rem 0.8rem; border-radius: 8px;
+            margin-bottom: 0.3rem; font-weight: 500;
+        }
+        .nav-sidebar a:hover, .nav-sidebar a.active {
+            background: #2563eb; color: white;
+        }
+        .main-content { margin-left: 220px; padding: 2rem; }
+        .page-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem; }
+        .badge-BUYER { background: #dbeafe; color: #2563eb; }
+        .badge-VENDOR { background: #e0e7ff; color: #4f46e5; }
+        .badge-ADMIN { background: #fce7f3; color: #db2777; }
+        .badge-ACTIVE { background: #dcfce7; color: #16a34a; }
+        .badge-INACTIVE { background: #fee2e2; color: #dc2626; }
+        .badge {
+            padding: 0.3rem 0.8rem; border-radius: 20px;
+            font-size: 0.8rem; font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+<div class="nav-sidebar">
+    <a href="/index.html" class="brand">🛍️ Marketplace</a>
+    <a href="dashboard.html">📊 Dashboard</a>
+    <a href="vendors.html">🏪 Vendors</a>
+    <a href="users.html" class="active">👥 Users</a>
+    <a href="/index.html">🏠 Home</a>
+    <a href="#" onclick="doLogout()"
+       style="margin-top:2rem;color:#ef4444">🚪 Logout</a>
+</div>
+
+<div class="main-content">
+    <div class="page-title">👥 All Users</div>
+    <div id="users-table">Loading...</div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    function getToken() { return localStorage.getItem('token'); }
+    function getUser() {
+        const u = localStorage.getItem('user');
+        return u ? JSON.parse(u) : null;
+    }
+    function doLogout() {
+        localStorage.clear(); window.location.href = '/login.html';
+    }
+
+    async function apiFetch(endpoint) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        const text = await response.text();
+        return text ? JSON.parse(text) : {};
+    }
+    async function loadUsers() {
+        try {
+            const response = await fetch(`${API_BASE}/admin/users`, {
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${getToken()}`
+                }
+            });
+            const users = await response.json();
+            console.log('Users data:', users);
+
+            const container = document.getElementById('users-table');
+
+            // Handle both array and page response
+            const userList = Array.isArray(users) ? users :
+                (users.content ? users.content : []);
+
+            if (!userList.length) {
+                container.innerHTML =
+                    '<p style="color:#64748b">No users found</p>';
+                return;
+            }
+
+            container.innerHTML = `
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${userList.map(u => `
+                        <tr>
+                            <td>${u.id}</td>
+                            <td>${u.name}</td>
+                            <td>${u.email}</td>
+                            <td><span class="badge badge-${u.role}">
+                                ${u.role}</span></td>
+                            <td><span class="badge badge-${u.status}">
+                                ${u.status}</span></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>`;
+        } catch (e) {
+            document.getElementById('users-table').innerHTML =
+                `<p style="color:#dc2626">Error: ${e.message}</p>`;
+            console.error('Error loading users:', e);
+        }
+    }
+    const user = getUser();
+    if (!user || user.role !== 'ADMIN') {
+        window.location.href = '/login.html';
+    } else {
+        loadUsers();
+    }
+</script>
+</body>
+</html>

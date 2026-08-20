@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products — Marketplace</title>
+    <link rel="stylesheet" href="css/main.css">
+    <style>
+        .page-layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 2rem;
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        .filters {
+            background: white;
+            border-radius: 10px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            height: fit-content;
+        }
+        .filter-title {
+            font-weight: 700;
+            margin-bottom: 1rem;
+            font-size: 1rem;
+            color: #1e293b;
+        }
+        .filter-group { margin-bottom: 1.5rem; }
+        .filter-group label {
+            display: block;
+            margin-bottom: 0.4rem;
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+        .filter-group input,
+        .filter-group select {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        .filter-btn {
+            width: 100%;
+            padding: 0.7rem;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .products-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.2rem;
+        }
+        .product-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+        .product-card:hover { transform: translateY(-3px); }
+        .product-img {
+            width: 100%;
+            height: 160px;
+            background: #f0f4ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+        }
+        .product-body { padding: 1rem; }
+        .product-name {
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .product-price {
+            color: #2563eb;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+        .product-shop { color: #64748b; font-size: 0.82rem; margin-top: 0.2rem; }
+        .product-stock { color: #16a34a; font-size: 0.82rem; }
+        .btn-add-cart {
+            width: 100%;
+            padding: 0.6rem;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 0.8rem;
+        }
+        .btn-add-cart:hover { background: #1d4ed8; }
+        .pagination {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-top: 2rem;
+        }
+        .page-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid #e2e8f0;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .page-btn.active {
+            background: #2563eb;
+            color: white;
+            border-color: #2563eb;
+        }
+        @media (max-width: 768px) {
+            .page-layout { grid-template-columns: 1fr; }
+            .product-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <a href="index.html" class="navbar-brand">🛍️ Marketplace</a>
+    <ul class="navbar-nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="cart.html">🛒 Cart</a></li>
+        <li id="nav-orders" style="display:none">
+            <a href="orders.html">My Orders</a>
+        </li>
+        <li id="nav-login">
+            <a href="login.html" style="color:#2563eb;font-weight:600">Login</a>
+        </li>
+        <li id="nav-logout" style="display:none">
+            <a href="#" onclick="doLogout()">Logout</a>
+        </li>
+    </ul>
+</nav>
+
+<div class="page-layout">
+    <!-- FILTERS -->
+    <div class="filters">
+        <div class="filter-title">🔍 Filters</div>
+        <div class="filter-group">
+            <label>Search</label>
+            <input type="text" id="search-input" placeholder="Search products...">
+        </div>
+        <div class="filter-group">
+            <label>Category</label>
+            <select id="category-filter">
+                <option value="">All Categories</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Min Price</label>
+            <input type="number" id="min-price" placeholder="0">
+        </div>
+        <div class="filter-group">
+            <label>Max Price</label>
+            <input type="number" id="max-price" placeholder="99999">
+        </div>
+        <button class="filter-btn" onclick="applyFilters()">
+            Apply Filters
+        </button>
+    </div>
+
+    <!-- PRODUCTS -->
+    <div>
+        <div class="products-header">
+            <h2>All Products</h2>
+            <span id="product-count" style="color:#64748b"></span>
+        </div>
+        <div id="alert-container"></div>
+        <div class="product-grid" id="product-grid">
+            <div class="loading">Loading products...</div>
+        </div>
+        <div class="pagination" id="pagination"></div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    let currentPage = 0;
+    let totalPages = 0;
+
+    function getToken() { return localStorage.getItem('token'); }
+    function getUser() {
+        const u = localStorage.getItem('user');
+        return u ? JSON.parse(u) : null;
+    }
+    function doLogout() {
+        localStorage.clear();
+        window.location.href = '/login.html';
+    }
+
+    function setupNavbar() {
+        const user = getUser();
+        if (user) {
+            document.getElementById('nav-login').style.display = 'none';
+            document.getElementById('nav-logout').style.display = 'block';
+            if (user.role === 'BUYER') {
+                document.getElementById('nav-orders').style.display = 'block';
+            }
+        }
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token && { 'Authorization': `Bearer ${token}` })
+            }
+        });
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : {};
+        if (!response.ok) throw new Error(data.message || 'Error');
+        return data;
+    }
+
+    async function loadCategories() {
+        try {
+            const cats = await apiFetch('/categories');
+            const select = document.getElementById('category-filter');
+            cats.forEach(cat => {
+                select.innerHTML +=
+                    `<option value="${cat.id}">${cat.name}</option>`;
+            });
+        } catch (e) {}
+    }
+
+    async function loadProducts(page = 0) {
+        const search = document.getElementById('search-input').value.trim();
+        const category = document.getElementById('category-filter').value;
+        currentPage = page;
+
+        try {
+            let endpoint;
+            if (search) {
+                endpoint = `/products/search?q=${encodeURIComponent(search)}&page=${page}&size=9`;
+            } else if (category) {
+                endpoint = `/products?categoryId=${category}&page=${page}&size=9`;
+            } else {
+                endpoint = `/products?page=${page}&size=9`;
+            }
+
+            const data = await apiFetch(endpoint);
+            totalPages = data.totalPages;
+            document.getElementById('product-count').textContent =
+                `${data.totalElements} products found`;
+            renderProducts(data.content);
+            renderPagination(data.totalPages, page);
+        } catch (e) {
+            document.getElementById('product-grid').innerHTML =
+                `<p style="color:#dc2626">Failed to load products</p>`;
+        }
+    }
+
+    function renderProducts(products) {
+        const grid = document.getElementById('product-grid');
+        if (products.length === 0) {
+            grid.innerHTML = `
+                    <div style="grid-column:1/-1;text-align:center;
+                                padding:3rem;color:#64748b">
+                        <div style="font-size:3rem">🔍</div>
+                        <p>No products found</p>
+                    </div>`;
+            return;
+        }
+        grid.innerHTML = products.map(p => `
+                <div class="product-card">
+                   <div class="product-img">
+    ${p.imageUrl
+            ? `<img src="${p.imageUrl}" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='🛍️'">`
+            : '🛍️'}
+</div>
+                    <div class="product-body">
+                        <div class="product-name" title="${p.name}">${p.name}</div>
+                        <div class="product-price">₹${p.price}</div>
+                        <div class="product-shop">by ${p.shopName}</div>
+                        <div class="product-stock">In stock: ${p.stock}</div>
+                        <button class="btn-add-cart" onclick="addToCart(${p.id})">
+                            Add to Cart
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+    }
+
+    function renderPagination(total, current) {
+        const container = document.getElementById('pagination');
+        if (total <= 1) { container.innerHTML = ''; return; }
+        let html = '';
+        if (current > 0) {
+            html += `<button class="page-btn"
+                    onclick="loadProducts(${current-1})">← Prev</button>`;
+        }
+        for (let i = 0; i < total; i++) {
+            html += `<button class="page-btn ${i===current?'active':''}"
+                    onclick="loadProducts(${i})">${i+1}</button>`;
+        }
+        if (current < total - 1) {
+            html += `<button class="page-btn"
+                    onclick="loadProducts(${current+1})">Next →</button>`;
+        }
+        container.innerHTML = html;
+    }
+
+    async function addToCart(productId) {
+        const user = getUser();
+        if (!user) {
+            window.location.href = '/login.html';
+            return;
+        }
+        if (user.role !== 'BUYER') {
+            alert('Only buyers can add to cart');
+            return;
+        }
+        try {
+            await apiFetch('/cart/items', {
+                method: 'POST',
+                body: JSON.stringify({ productId, quantity: 1 })
+            });
+            const msg = document.getElementById('alert-container');
+            msg.innerHTML = `<div class="alert alert-success">
+                    Added to cart!</div>`;
+            setTimeout(() => msg.innerHTML = '', 2000);
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+
+    function applyFilters() { loadProducts(0); }
+
+    // Check URL params
+    const urlParams = new URLSearchParams(window.location.search);
+    const qParam = urlParams.get('q');
+    const catParam = urlParams.get('category');
+    if (qParam) document.getElementById('search-input').value = qParam;
+    if (catParam) {
+        document.getElementById('category-filter').value = catParam;
+    }
+
+    setupNavbar();
+    loadCategories();
+    loadProducts(0);
+</script>
+</body>
+</html>

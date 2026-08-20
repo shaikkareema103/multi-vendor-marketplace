@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders — Marketplace</title>
+    <link rel="stylesheet" href="css/main.css">
+    <style>
+        .container { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+        .order-card {
+            background: white;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.8rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .order-id { font-weight: 700; font-size: 1rem; }
+        .order-date { color: #64748b; font-size: 0.85rem; }
+        .order-total { font-weight: 700; color: #2563eb; font-size: 1.1rem; }
+        .badge {
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .badge-PENDING { background: #fef9c3; color: #d97706; }
+        .badge-CONFIRMED { background: #dbeafe; color: #2563eb; }
+        .badge-PROCESSING { background: #e0e7ff; color: #4f46e5; }
+        .badge-SHIPPED { background: #dcfce7; color: #16a34a; }
+        .badge-DELIVERED { background: #dcfce7; color: #15803d; }
+        .badge-CANCELLED { background: #fee2e2; color: #dc2626; }
+        .order-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .order-item:last-child { border-bottom: none; }
+        .order-address {
+            color: #64748b;
+            font-size: 0.85rem;
+            margin-top: 0.8rem;
+        }
+        .empty-orders {
+            text-align: center;
+            padding: 4rem;
+            color: #64748b;
+        }
+        .empty-orders a {
+            color: #2563eb;
+            font-weight: 600;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <a href="index.html" class="navbar-brand">🛍️ Marketplace</a>
+    <ul class="navbar-nav">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="cart.html">🛒 Cart</a></li>
+        <li><a href="#" onclick="doLogout()">Logout</a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    <h1 style="margin-bottom:1.5rem">📦 My Orders</h1>
+    <div id="orders-container">
+        <div class="loading">Loading orders...</div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    function getToken() { return localStorage.getItem('token'); }
+    function doLogout() {
+        localStorage.clear();
+        window.location.href = '/login.html';
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token && { 'Authorization': `Bearer ${token}` })
+            }
+        });
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : {};
+        if (!response.ok) throw new Error(data.message || 'Error');
+        return data;
+    }
+
+    async function loadOrders() {
+        try {
+            const orders = await apiFetch('/orders');
+            const container = document.getElementById('orders-container');
+            if (orders.length === 0) {
+                container.innerHTML = `
+                        <div class="empty-orders">
+                            <div style="font-size:4rem">📦</div>
+                            <h2>No orders yet</h2>
+                            <p>Start shopping to place your first order</p>
+                            <br>
+                            <a href="index.html">Browse Products</a>
+                        </div>`;
+                return;
+            }
+            container.innerHTML = orders.map(order => `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <div>
+                                <div class="order-id">Order #${order.id}</div>
+                                <div class="order-date">
+                                    ${new Date(order.createdAt).toLocaleDateString()}
+                                </div>
+                            </div>
+                            <span class="badge badge-${order.status}">
+                                ${order.status}
+                            </span>
+                            <div class="order-total">₹${order.totalAmount}</div>
+                        </div>
+                        <div class="order-items">
+                            ${order.items.map(item => `
+                                <div class="order-item">
+                                    <span>${item.productName} x${item.quantity}</span>
+                                    <span>₹${item.subtotal}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="order-address">
+                            📍 ${order.shippingAddress}
+                        </div>
+                    </div>
+                `).join('');
+        } catch (e) {
+            document.getElementById('orders-container').innerHTML =
+                `<p style="color:#dc2626">Failed to load orders: ${e.message}</p>`;
+        }
+    }
+
+    if (!getToken()) {
+        window.location.href = '/login.html';
+    } else {
+        loadOrders();
+    }
+</script>
+</body>
+</html>

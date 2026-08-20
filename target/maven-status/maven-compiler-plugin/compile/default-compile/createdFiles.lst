@@ -1,0 +1,17 @@
+com\marketplace\marketplace\model\VendorProfile$VendorStatus.class
+com\marketplace\marketplace\model\ProductImage.class
+com\marketplace\marketplace\model\Review.class
+com\marketplace\marketplace\model\Category.class
+com\marketplace\marketplace\model\User$UserStatus.class
+com\marketplace\marketplace\model\Order.class
+com\marketplace\marketplace\MarketplaceApplication.class
+com\marketplace\marketplace\model\Product.class
+com\marketplace\marketplace\model\RefreshToken.class
+com\marketplace\marketplace\model\VendorProfile.class
+com\marketplace\marketplace\model\OrderItem.class
+com\marketplace\marketplace\model\User$Role.class
+com\marketplace\marketplace\model\User.class
+com\marketplace\marketplace\model\CartItem.class
+com\marketplace\marketplace\model\Product$ProductStatus.class
+com\marketplace\marketplace\model\Cart.class
+com\marketplace\marketplace\model\Order$OrderStatus.class

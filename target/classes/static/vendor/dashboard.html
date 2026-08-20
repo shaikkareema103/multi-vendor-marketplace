@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vendor Dashboard</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .dashboard { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #2563eb;
+        }
+        .stat-label { color: #64748b; margin-top: 0.3rem; }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .card h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: #1e293b;
+        }
+        .order-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+        .low-stock-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+        .stock-badge {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .sidebar {
+            display: flex;
+            gap: 0;
+        }
+        .nav-sidebar {
+            background: #1e293b;
+            width: 220px;
+            min-height: 100vh;
+            padding: 1.5rem 1rem;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+        .nav-sidebar .brand {
+            color: white;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            display: block;
+            text-decoration: none;
+        }
+        .nav-sidebar a {
+            display: block;
+            color: #94a3b8;
+            text-decoration: none;
+            padding: 0.7rem 0.8rem;
+            border-radius: 8px;
+            margin-bottom: 0.3rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .nav-sidebar a:hover,
+        .nav-sidebar a.active {
+            background: #2563eb;
+            color: white;
+        }
+        .main-content {
+            margin-left: 220px;
+            padding: 2rem;
+            flex: 1;
+        }
+        .page-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: #1e293b;
+        }
+        @media (max-width: 768px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .grid-2 { grid-template-columns: 1fr; }
+            .nav-sidebar { display: none; }
+            .main-content { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+<!-- SIDEBAR -->
+<div class="nav-sidebar">
+    <a href="/index.html" class="brand">🛍️ Marketplace</a>
+    <a href="dashboard.html" class="active">📊 Dashboard</a>
+    <a href="products.html">📦 My Products</a>
+    <a href="orders.html">🛒 Orders</a>
+    <a href="/index.html">🏠 Home</a>
+    <a href="#" onclick="doLogout()"
+       style="margin-top:2rem;color:#ef4444">🚪 Logout</a>
+</div>
+
+<!-- MAIN -->
+<div class="main-content">
+    <div class="page-title">Vendor Dashboard</div>
+
+    <!-- STATS -->
+    <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number" id="stat-products">-</div>
+            <div class="stat-label">Total Products</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-orders">-</div>
+            <div class="stat-label">Total Orders</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-revenue">-</div>
+            <div class="stat-label">Total Revenue</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="stat-rating">-</div>
+            <div class="stat-label">Avg Rating</div>
+        </div>
+    </div>
+
+    <!-- CHARTS & TABLES -->
+    <div class="grid-2">
+        <div class="card">
+            <h3>📈 Revenue by Month</h3>
+            <canvas id="revenue-chart" height="200"></canvas>
+        </div>
+        <div class="card">
+            <h3>⚠️ Low Stock Products</h3>
+            <div id="low-stock-list">Loading...</div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>🏆 Top Products</h3>
+            <div id="top-products-list">Loading...</div>
+        </div>
+        <div class="card">
+            <h3>🕐 Recent Orders</h3>
+            <div id="recent-orders-list">Loading...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    function getToken() { return localStorage.getItem('token'); }
+    function getUser() {
+        const u = localStorage.getItem('user');
+        return u ? JSON.parse(u) : null;
+    }
+    function doLogout() {
+        localStorage.clear();
+        window.location.href = '/login.html';
+    }
+
+    async function apiFetch(endpoint) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        const text = await response.text();
+        return text ? JSON.parse(text) : {};
+    }
+
+    async function loadSummary() {
+        try {
+            const data = await apiFetch('/vendor/dashboard/summary');
+            document.getElementById('stat-products').textContent =
+                data.totalProducts || 0;
+            document.getElementById('stat-orders').textContent =
+                data.totalOrders || 0;
+            document.getElementById('stat-revenue').textContent =
+                '₹' + (data.totalRevenue || 0).toFixed(0);
+            document.getElementById('stat-rating').textContent =
+                (data.averageRating || 0).toFixed(1) + '⭐';
+        } catch (e) {}
+    }
+
+    async function loadRevenueChart() {
+        try {
+            const data = await apiFetch('/vendor/dashboard/revenue');
+            const labels = data.map(d => d.month).reverse();
+            const values = data.map(d => d.revenue).reverse();
+            new Chart(document.getElementById('revenue-chart'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Revenue (₹)',
+                        data: values,
+                        backgroundColor: '#2563eb',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        } catch (e) {}
+    }
+
+    async function loadLowStock() {
+        try {
+            const data = await apiFetch('/vendor/dashboard/low-stock');
+            const container = document.getElementById('low-stock-list');
+            if (data.length === 0) {
+                container.innerHTML =
+                    '<p style="color:#16a34a">All products well stocked ✓</p>';
+                return;
+            }
+            container.innerHTML = data.map(p => `
+                    <div class="low-stock-item">
+                        <span>${p.name}</span>
+                        <span class="stock-badge">${p.stock} left</span>
+                    </div>
+                `).join('');
+        } catch (e) {}
+    }
+
+    async function loadTopProducts() {
+        try {
+            const data = await apiFetch('/vendor/dashboard/top-products');
+            const container = document.getElementById('top-products-list');
+            if (data.length === 0) {
+                container.innerHTML =
+                    '<p style="color:#64748b">No sales data yet</p>';
+                return;
+            }
+            container.innerHTML = data.map((p, i) => `
+                    <div class="order-row">
+                        <span>${i+1}. ${p.productName}</span>
+                        <span style="color:#2563eb;font-weight:700">
+                            ₹${p.revenue.toFixed(0)}
+                        </span>
+                    </div>
+                `).join('');
+        } catch (e) {}
+    }
+
+    async function loadRecentOrders() {
+        try {
+            const data = await apiFetch('/vendor/dashboard/recent-orders');
+            const container = document.getElementById('recent-orders-list');
+            if (data.length === 0) {
+                container.innerHTML =
+                    '<p style="color:#64748b">No orders yet</p>';
+                return;
+            }
+            container.innerHTML = data.map(o => `
+                    <div class="order-row">
+                        <span>Order #${o.id}</span>
+                        <span>${o.buyerName}</span>
+                        <span style="color:#2563eb">₹${o.totalAmount}</span>
+                    </div>
+                `).join('');
+        } catch (e) {}
+    }
+
+    // Check auth
+    const user = getUser();
+    if (!user || user.role !== 'VENDOR') {
+        window.location.href = '/login.html';
+    } else {
+        loadSummary();
+        loadRevenueChart();
+        loadLowStock();
+        loadTopProducts();
+        loadRecentOrders();
+    }
+</script>
+</body>
+</html>

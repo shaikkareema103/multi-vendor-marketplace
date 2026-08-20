@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Products — Vendor</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <style>
+        .nav-sidebar {
+            background: #1e293b;
+            width: 220px;
+            min-height: 100vh;
+            padding: 1.5rem 1rem;
+            position: fixed;
+            top: 0; left: 0;
+        }
+        .nav-sidebar .brand {
+            color: white;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            display: block;
+            text-decoration: none;
+        }
+        .nav-sidebar a {
+            display: block;
+            color: #94a3b8;
+            text-decoration: none;
+            padding: 0.7rem 0.8rem;
+            border-radius: 8px;
+            margin-bottom: 0.3rem;
+            font-weight: 500;
+        }
+        .nav-sidebar a:hover, .nav-sidebar a.active {
+            background: #2563eb;
+            color: white;
+        }
+        .main-content { margin-left: 220px; padding: 2rem; }
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .page-title { font-size: 1.5rem; font-weight: 700; }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+        }
+        .modal h2 { margin-bottom: 1.5rem; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.4rem;
+            font-weight: 500;
+            color: #64748b;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 0.6rem 0.8rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+        .modal-footer {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .btn-save {
+            flex: 1;
+            padding: 0.8rem;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-cancel {
+            flex: 1;
+            padding: 0.8rem;
+            background: #64748b;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-delete {
+            background: #fee2e2;
+            color: #dc2626;
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-edit {
+            background: #dbeafe;
+            color: #2563eb;
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+<div class="nav-sidebar">
+    <a href="/index.html" class="brand">🛍️ Marketplace</a>
+    <a href="dashboard.html">📊 Dashboard</a>
+    <a href="products.html" class="active">📦 My Products</a>
+    <a href="orders.html">🛒 Orders</a>
+    <a href="/index.html">🏠 Home</a>
+    <a href="#" onclick="doLogout()"
+       style="margin-top:2rem;color:#ef4444">🚪 Logout</a>
+</div>
+
+<div class="main-content">
+    <div class="page-header">
+        <div class="page-title">📦 My Products</div>
+        <button class="btn btn-primary" onclick="showAddModal()">
+            + Add Product
+        </button>
+    </div>
+    <div id="alert-container"></div>
+    <div id="products-table">Loading...</div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="product-modal">
+    <div class="modal">
+        <h2 id="modal-title">Add Product</h2>
+        <input type="hidden" id="product-id">
+        <div class="form-group">
+            <label>Product Name</label>
+            <input type="text" id="p-name" placeholder="Enter product name">
+        </div>
+        <div class="form-group">
+            <label>Description</label>
+            <textarea id="p-desc" rows="3"
+                      placeholder="Enter description"></textarea>
+        </div>
+        <div class="form-group">
+            <label>Price (₹)</label>
+            <input type="number" id="p-price" placeholder="0.00" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>Stock</label>
+            <input type="number" id="p-stock" placeholder="0">
+        </div>
+        <div class="form-group">
+            <label>Category</label>
+            <select id="p-category">
+                <option value="">Select Category</option>
+            </select>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-save" onclick="saveProduct()">Save</button>
+            <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    function getToken() { return localStorage.getItem('token'); }
+    function getUser() {
+        const u = localStorage.getItem('user');
+        return u ? JSON.parse(u) : null;
+    }
+    function doLogout() {
+        localStorage.clear();
+        window.location.href = '/login.html';
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                ...options.headers
+            }
+        });
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : {};
+        if (!response.ok) throw new Error(data.message || 'Error');
+        return data;
+    }
+
+    async function loadProducts() {
+        try {
+            const products = await apiFetch('/vendor/products');
+            const container = document.getElementById('products-table');
+            if (products.length === 0) {
+                container.innerHTML = `
+                        <div style="text-align:center;padding:3rem;color:#64748b">
+                            <div style="font-size:3rem">📦</div>
+                            <p>No products yet. Add your first product!</p>
+                        </div>`;
+                return;
+            }
+            container.innerHTML = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Category</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${products.map(p => `
+                                <tr>
+                                    <td><strong>${p.name}</strong></td>
+                                    <td>₹${p.price}</td>
+                                    <td>${p.stock}</td>
+                                    <td>${p.categoryName || '-'}</td>
+                                    <td><span class="badge badge-success">
+                                        ${p.status}</span></td>
+                                    <td style="display:flex;gap:0.5rem">
+                                        <button class="btn-edit"
+                                            onclick="showEditModal(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+                                            Edit
+                                        </button>
+                                        <button class="btn-delete"
+                                            onclick="deleteProduct(${p.id})">
+                                            Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>`;
+        } catch (e) {
+            document.getElementById('products-table').innerHTML =
+                `<p style="color:#dc2626">Error: ${e.message}</p>`;
+        }
+    }
+
+    async function loadCategories() {
+        try {
+            const cats = await apiFetch('/categories');
+            const select = document.getElementById('p-category');
+            cats.forEach(c => {
+                select.innerHTML +=
+                    `<option value="${c.id}">${c.name}</option>`;
+            });
+        } catch (e) {}
+    }
+
+    function showAddModal() {
+        document.getElementById('modal-title').textContent = 'Add Product';
+        document.getElementById('product-id').value = '';
+        document.getElementById('p-name').value = '';
+        document.getElementById('p-desc').value = '';
+        document.getElementById('p-price').value = '';
+        document.getElementById('p-stock').value = '';
+        document.getElementById('p-category').value = '';
+        document.getElementById('product-modal').style.display = 'flex';
+    }
+
+    function showEditModal(product) {
+        document.getElementById('modal-title').textContent = 'Edit Product';
+        document.getElementById('product-id').value = product.id;
+        document.getElementById('p-name').value = product.name;
+        document.getElementById('p-desc').value = product.description || '';
+        document.getElementById('p-price').value = product.price;
+        document.getElementById('p-stock').value = product.stock;
+        document.getElementById('p-category').value = product.categoryId || '';
+        document.getElementById('product-modal').style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('product-modal').style.display = 'none';
+    }
+
+    async function saveProduct() {
+        const id = document.getElementById('product-id').value;
+        const body = {
+            name: document.getElementById('p-name').value,
+            description: document.getElementById('p-desc').value,
+            price: parseFloat(document.getElementById('p-price').value),
+            stock: parseInt(document.getElementById('p-stock').value),
+            categoryId: document.getElementById('p-category').value || null
+        };
+        try {
+            if (id) {
+                await apiFetch(`/vendor/products/${id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(body)
+                });
+            } else {
+                await apiFetch('/vendor/products', {
+                    method: 'POST',
+                    body: JSON.stringify(body)
+                });
+            }
+            closeModal();
+            loadProducts();
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm('Delete this product?')) return;
+        try {
+            await apiFetch(`/vendor/products/${id}`, { method: 'DELETE' });
+            loadProducts();
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+
+    const user = getUser();
+    if (!user || user.role !== 'VENDOR') {
+        window.location.href = '/login.html';
+    } else {
+        loadCategories();
+        loadProducts();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Manage Vendors — Admin</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <style>
+        .nav-sidebar {
+            background: #1e293b; width: 220px;
+            min-height: 100vh; padding: 1.5rem 1rem;
+            position: fixed; top: 0; left: 0;
+        }
+        .nav-sidebar .brand {
+            color: white; font-size: 1.2rem; font-weight: 700;
+            margin-bottom: 2rem; display: block; text-decoration: none;
+        }
+        .nav-sidebar a {
+            display: block; color: #94a3b8; text-decoration: none;
+            padding: 0.7rem 0.8rem; border-radius: 8px;
+            margin-bottom: 0.3rem; font-weight: 500;
+        }
+        .nav-sidebar a:hover, .nav-sidebar a.active {
+            background: #2563eb; color: white;
+        }
+        .main-content { margin-left: 220px; padding: 2rem; }
+        .page-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem; }
+        .badge-PENDING { background: #fef9c3; color: #d97706; }
+        .badge-APPROVED { background: #dcfce7; color: #16a34a; }
+        .badge-REJECTED { background: #fee2e2; color: #dc2626; }
+        .badge {
+            padding: 0.3rem 0.8rem; border-radius: 20px;
+            font-size: 0.8rem; font-weight: 600;
+        }
+        .btn-approve {
+            background: #dcfce7; color: #16a34a; border: none;
+            padding: 0.4rem 0.8rem; border-radius: 6px;
+            cursor: pointer; font-weight: 600; margin-right: 0.3rem;
+        }
+        .btn-reject {
+            background: #fee2e2; color: #dc2626; border: none;
+            padding: 0.4rem 0.8rem; border-radius: 6px;
+            cursor: pointer; font-weight: 600;
+        }
+        .filter-bar {
+            display: flex; gap: 1rem; margin-bottom: 1.5rem;
+        }
+        .filter-bar select {
+            padding: 0.5rem 1rem; border: 1px solid #e2e8f0;
+            border-radius: 8px; font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+<div class="nav-sidebar">
+    <a href="/index.html" class="brand">🛍️ Marketplace</a>
+    <a href="dashboard.html">📊 Dashboard</a>
+    <a href="vendors.html" class="active">🏪 Vendors</a>
+    <a href="users.html">👥 Users</a>
+    <a href="/index.html">🏠 Home</a>
+    <a href="#" onclick="doLogout()"
+       style="margin-top:2rem;color:#ef4444">🚪 Logout</a>
+</div>
+
+<div class="main-content">
+    <div class="page-title">🏪 Manage Vendors</div>
+    <div class="filter-bar">
+        <select id="status-filter" onchange="loadVendors()">
+            <option value="">All Vendors</option>
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+        </select>
+    </div>
+    <div id="alert-container"></div>
+    <div id="vendors-table">Loading...</div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:8080/api';
+    function getToken() { return localStorage.getItem('token'); }
+    function getUser() {
+        const u = localStorage.getItem('user');
+        return u ? JSON.parse(u) : null;
+    }
+    function doLogout() {
+        localStorage.clear(); window.location.href = '/login.html';
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+        const token = getToken();
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        const text = await response.text();
+        const data = text ? JSON.parse(text) : {};
+        if (!response.ok) throw new Error(data.message || 'Error');
+        return data;
+    }
+
+    async function loadVendors() {
+        const status = document.getElementById('status-filter').value;
+        const endpoint = status ?
+            `/admin/vendors?status=${status}` : '/admin/vendors';
+        try {
+            const vendors = await apiFetch(endpoint);
+            const container = document.getElementById('vendors-table');
+            if (vendors.length === 0) {
+                container.innerHTML =
+                    '<p style="color:#64748b;padding:2rem">No vendors found</p>';
+                return;
+            }
+            container.innerHTML = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Shop Name</th>
+                                <th>Owner</th>
+                                <th>Email</th>
+                                <th>Contact</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${vendors.map(v => `
+                                <tr>
+                                    <td><strong>${v.shopName}</strong></td>
+                                    <td>${v.name}</td>
+                                    <td>${v.email}</td>
+                                    <td>${v.contactDetails}</td>
+                                    <td>
+                                        <span class="badge badge-${v.status}">
+                                            ${v.status}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        ${v.status === 'PENDING' ? `
+                                            <button class="btn-approve"
+                                                onclick="updateStatus(${v.id},'APPROVED')">
+                                                ✓ Approve
+                                            </button>
+                                            <button class="btn-reject"
+                                                onclick="updateStatus(${v.id},'REJECTED')">
+                                                ✗ Reject
+                                            </button>
+                                        ` : `<span style="color:#64748b">
+                                            ${v.status}</span>`}
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>`;
+        } catch (e) {
+            document.getElementById('vendors-table').innerHTML =
+                `<p style="color:#dc2626">Error: ${e.message}</p>`;
+        }
+    }
+
+    async function updateStatus(id, status) {
+        try {
+            await apiFetch(
+                `/admin/vendors/${id}/status?status=${status}`,
+                { method: 'PUT' });
+            const msg = status === 'APPROVED' ? 'Vendor approved!' : 'Vendor rejected';
+            document.getElementById('alert-container').innerHTML =
+                `<div class="alert alert-${status === 'APPROVED' ?
+                    'success' : 'danger'}">${msg}</div>`;
+            setTimeout(() => {
+                document.getElementById('alert-container').innerHTML = '';
+            }, 2000);
+            loadVendors();
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+
+    const user = getUser();
+    if (!user || user.role !== 'ADMIN') {
+        window.location.href = '/login.html';
+    } else {
+        loadVendors();
+    }
+</script>
+</body>
+</html>
